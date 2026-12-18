@@ -53,7 +53,7 @@ function generateSmartFallback(
     };
   }
 
-  if (/(workout|exercise|gym|alcohol|wine|coffee|ibuprofen|aspirin|aftercare|pre-care|prep|sleep|lie down|sun)/i.test(q)) {
+  if (/(workout|exercise|gym|alcohol|wine|coffee|ibuprofen|aspirin|aftercare|pre-care|post-care|care rules|pre & post|prep|sleep|lie down|sun)/i.test(q)) {
     return {
       reply: `For the smoothest recovery: most injectors recommend avoiding alcohol, aspirin, or NSAIDs 24 hours before filler to minimize bruising, staying upright for 4 hours after Botox, and skipping intense workouts for 24 hours. Your provider at ${clinic.name} will give you a tailored care card at your visit—shall we reserve a slot?`,
       suggestedAction: "none",
