@@ -38,6 +38,7 @@ const STORAGE_KEY = "aesthetiq_os_workspace_v1";
 
 export default function ClinicWorkspacePage() {
   const [activeTab, setActiveTab] = useState<TabId>("pipeline");
+  const [simpleMode, setSimpleMode] = useState(false);
   const [clinic, setClinic] = useState<ClinicProfile>(DEFAULT_CLINIC);
   const [leads, setLeads] = useState<LeadItem[]>(INITIAL_LEADS);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
@@ -177,14 +178,18 @@ export default function ClinicWorkspacePage() {
     setReviews(INITIAL_REVIEWS);
   }
 
-  const navItems: { id: TabId; label: string; icon: typeof Kanban }[] = [
-    { id: "pipeline", label: "CRM Pipeline", icon: Kanban },
-    { id: "inbox", label: "Unified Inbox", icon: MessageSquare },
-    { id: "attribution", label: "Ad & Bio-Link ROI", icon: BarChart3 },
-    { id: "funnel", label: "Scraper & Funnel", icon: Globe },
-    { id: "rebooking", label: "Rebooking & Reviews", icon: Repeat },
-    { id: "superpower", label: "Client #1 Superpower", icon: Flame },
+  const navItems: { id: TabId; label: string; icon: typeof Kanban; essential?: boolean }[] = [
+    { id: "pipeline", label: "Patients & Bookings", icon: Kanban, essential: true },
+    { id: "inbox", label: "AI Chat Inbox", icon: MessageSquare },
+    { id: "attribution", label: "Ad & Reel ROI", icon: BarChart3 },
+    { id: "funnel", label: "Clinic Menu & Bio-Link", icon: Globe },
+    { id: "rebooking", label: "Retention & Memberships", icon: Repeat },
+    { id: "superpower", label: "Client #1 Superpower", icon: Flame, essential: true },
   ];
+
+  const visibleNavItems = simpleMode
+    ? navItems.filter((item) => item.essential)
+    : navItems;
 
   return (
     <div className="min-h-screen bg-[#faf7f2] text-stone-900">
@@ -202,7 +207,7 @@ export default function ClinicWorkspacePage() {
           </div>
 
           <nav className="flex flex-wrap gap-1 rounded-2xl bg-stone-100 p-1">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -223,6 +228,24 @@ export default function ClinicWorkspacePage() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !simpleMode;
+                setSimpleMode(next);
+                if (next && activeTab !== "pipeline" && activeTab !== "superpower") {
+                  setActiveTab("superpower");
+                }
+              }}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                simpleMode
+                  ? "border-[#b68d65] bg-[#f4ebe1] text-[#8c6642]"
+                  : "border-stone-300 bg-white text-stone-700 hover:border-[#b68d65]"
+              }`}
+              title="Toggle between focused 2-tab outreach view and full Med Spa OS"
+            >
+              {simpleMode ? "Simple Mode ✓" : "Full OS"}
+            </button>
             <span
               className={`hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold md:inline-flex ${
                 cloudMode === "live-cloud"

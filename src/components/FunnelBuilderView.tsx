@@ -14,6 +14,7 @@ export default function FunnelBuilderView({
   onSaveClinic,
 }: FunnelBuilderViewProps) {
   const [scrapeUrl, setScrapeUrl] = useState(clinic.websiteUrl || "");
+  const [rawMenuText, setRawMenuText] = useState("");
   const [scraping, setScraping] = useState(false);
   const [scrapeNote, setScrapeNote] = useState<string | null>(null);
   const [draft, setDraft] = useState<ClinicProfile>(clinic);
@@ -31,14 +32,14 @@ export default function FunnelBuilderView({
   const embedSnippet = `<script src="${origin}/widget.js" data-clinic="${draft.slug}" defer></script>`;
 
   async function handleScrape() {
-    if (!scrapeUrl.trim()) return;
+    if (!scrapeUrl.trim() && !rawMenuText.trim()) return;
     setScraping(true);
     setScrapeNote(null);
     try {
       const res = await fetch("/api/scrape", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: scrapeUrl }),
+        body: JSON.stringify({ url: scrapeUrl, rawText: rawMenuText }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Scrape failed");
@@ -51,8 +52,11 @@ export default function FunnelBuilderView({
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-|-$/g, "") || draft.slug,
-        websiteUrl: data.sourceUrl || scrapeUrl,
-        city: data.city !== "Detected from Website" ? data.city : draft.city,
+        websiteUrl: data.sourceUrl !== "Manual Menu Import" ? data.sourceUrl : draft.websiteUrl,
+        city:
+          data.city && data.city !== "Detected from Menu"
+            ? data.city
+            : draft.city,
         hours: data.hours || draft.hours,
         scrapedSummary: data.scrapedSummary || draft.scrapedSummary,
         treatments:
@@ -63,8 +67,8 @@ export default function FunnelBuilderView({
       setDraft(updated);
       onSaveClinic(updated);
       setScrapeNote(
-        `Scraped "${updated.name}" (${
-          data.usedGemini ? "Gemini AI menu extraction" : "HTML service extraction"
+        `Imported "${updated.name}" (${
+          data.usedGemini ? "Gemini AI menu extraction" : "smart menu parser"
         }) and trained the AI Front Desk!`
       );
     } catch (err) {
@@ -90,19 +94,18 @@ export default function FunnelBuilderView({
 
   return (
     <div className="space-y-5">
-      {/* 1-Click Website Scraper */}
-      <div className="rounded-2xl border border-[#b68d65] bg-gradient-to-r from-white to-[#faf7f2] p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 className="font-serif text-lg font-semibold flex items-center gap-2">
-              <Globe className="h-5 w-5 text-[#b68d65]" />
-              1-Click Med Spa Website Scraper &amp; AI Trainer
-            </h2>
-            <p className="text-xs text-stone-600">
-              Paste any real Med Spa&apos;s website URL (e.g., <code>https://sisuclinic.com</code>) to pull their services and train their AI Front Desk in seconds.
-            </p>
-          </div>
+      {/* 1-Click Website Scraper + Paste Fallback */}
+      <div className="rounded-2xl border border-[#b68d65] bg-gradient-to-r from-white to-[#faf7f2] p-5 shadow-sm space-y-3">
+        <div>
+          <h2 className="font-serif text-lg font-semibold flex items-center gap-2">
+            <Globe className="h-5 w-5 text-[#b68d65]" />
+            1-Click Med Spa Website Scraper &amp; Menu Importer
+          </h2>
+          <p className="text-xs text-stone-600">
+            Paste any Med Spa website URL—or if a site blocks bots, paste text from their Services page below to train their AI Front Desk in seconds.
+          </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <input
             type="text"
@@ -118,18 +121,26 @@ export default function FunnelBuilderView({
             className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-60"
           >
             <Sparkles className="h-4 w-4 text-[#e7c59d]" />
-            {scraping ? "Scraping & Training..." : "Scrape & Train AI"}
+            {scraping ? "Importing..." : "Scrape & Train AI"}
           </button>
         </div>
+
+        <textarea
+          rows={2}
+          value={rawMenuText}
+          onChange={(e) => setRawMenuText(e.target.value)}
+          placeholder="Optional backup: Paste services/pricing text copied from the clinic's website (works 100% even if their website blocks scrapers)..."
+          className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs outline-none focus:border-[#b68d65]"
+        />
+
         {scrapeNote && (
-          <div className="mt-3 rounded-xl bg-[#f4ebe1] px-3.5 py-2 text-xs font-medium text-stone-800">
+          <div className="rounded-xl bg-[#f4ebe1] px-3.5 py-2 text-xs font-medium text-stone-800">
             {scrapeNote}
           </div>
         )}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {/* Branding & Menu Form */}
         <form
           onSubmit={handleSave}
           className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3"
@@ -212,7 +223,6 @@ export default function FunnelBuilderView({
           </button>
         </form>
 
-        {/* Deployment: Bio Link + Website Script */}
         <div className="space-y-4">
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
             <h3 className="font-serif text-base font-semibold">
@@ -270,7 +280,6 @@ export default function FunnelBuilderView({
         </div>
       </div>
 
-      {/* Treatment & Upsell Catalog */}
       <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h3 className="font-serif text-base font-semibold mb-3">
           Active Treatment Menu &amp; AI Upsell Pairings ({draft.treatments.length})

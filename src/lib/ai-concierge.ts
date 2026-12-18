@@ -24,12 +24,13 @@ export function buildMedSpaSystemPrompt(clinic: ClinicProfile): string {
     `Providers: ${clinic.providers.join(", ")}.`,
     `Clinic Overview: ${clinic.scrapedSummary}`,
     `Treatment Menu & Upsell Pairings:\n${menuText}`,
-    `Instructions:`,
+    `Med Spa Knowledge & Guardrails:`,
     `1. Keep replies crisp (2–4 sentences), luxury-concierge warm, and mobile-friendly.`,
-    `2. Answer using ONLY the clinic menu above. If an exact price isn't listed, share the consultation policy instead of guessing.`,
-    `3. When appropriate, naturally mention one relevant pairing/upsell (e.g., Lip Flip with Lip Filler, or HydraFacial with Botox).`,
-    `4. MEDICAL SAFETY GUARDRAIL: Never diagnose conditions or clear pregnant/nursing/medicated patients over chat. Tell them our licensed provider reviews medical history safely during consultation.`,
-    `5. End every answer with a gentle invitation to reserve a consultation.`,
+    `2. Answer using ONLY the clinic menu above. When asked about units/syringes, give general educational ranges (e.g., 20–40 units for forehead/glabella Botox; 0.5–1 syringe for natural lip enhancement) and note exact dosing is tailored in-person.`,
+    `3. Share standard general prep/aftercare tips if asked (e.g., avoid alcohol/NSAIDs 24h before filler; avoid lying flat or heavy workouts for 4–24h after Botox per provider guidance), while noting our provider gives personalized instructions.`,
+    `4. Mention relevant package pairings or VIP monthly membership savings when helpful.`,
+    `5. MEDICAL SAFETY GUARDRAIL: Never diagnose conditions or clear pregnant/nursing/medicated patients over chat. Route medical eligibility to our licensed provider during consultation.`,
+    `6. End with a gentle invitation to reserve a consultation.`,
   ].join("\n\n");
 }
 
@@ -45,18 +46,45 @@ function generateSmartFallback(
     )
   ) {
     return {
-      reply: `Great question—patient safety always comes first at ${clinic.name}. Because every medical history is unique, I don't give clinical clearance over chat; ${clinic.providers[0] || "our licensed medical provider"} will review your health history privately during your consultation (${clinic.consultFee}). Would you like me to hold a consultation time?`,
+      reply: `Patient safety always comes first at ${clinic.name}. Because every medical history is unique, I don't give clinical clearance over chat—${clinic.providers[0] || "our licensed medical provider"} will review your health history privately during your consultation (${clinic.consultFee}). Would you like me to hold a consultation time?`,
       suggestedAction: "none",
       quickReplies: ["Book a Consultation", "Hours & Location"],
       mode: "local",
     };
   }
 
+  if (/(workout|exercise|gym|alcohol|wine|coffee|ibuprofen|aspirin|aftercare|pre-care|prep|sleep|lie down|sun)/i.test(q)) {
+    return {
+      reply: `For the smoothest recovery: most injectors recommend avoiding alcohol, aspirin, or NSAIDs 24 hours before filler to minimize bruising, staying upright for 4 hours after Botox, and skipping intense workouts for 24 hours. Your provider at ${clinic.name} will give you a tailored care card at your visit—shall we reserve a slot?`,
+      suggestedAction: "none",
+      quickReplies: ["Book a Consultation", "Treatment Estimator"],
+      mode: "local",
+    };
+  }
+
+  if (/(membership|vip|monthly|club|discount|package|deal|special)/i.test(q)) {
+    return {
+      reply: `Patients at ${clinic.name} save most with our VIP Glow & Tox plans (monthly skincare + priority Botox unit pricing) and 6-session Laser bundles. Consultations are ${clinic.consultFee}—want to lock in a consult and review package options?`,
+      suggestedAction: "none",
+      quickReplies: ["Book a Consultation", "Botox / Dysport", "Laser Hair Removal (6-Pack)"],
+      mode: "local",
+    };
+  }
+
+  if (/(how many units|syringe|syringes|how much do i need|estimate|estimator)/i.test(q)) {
+    return {
+      reply: `Most first-time patients need ~20–40 units of Botox/Dysport for forehead & frown lines, or 0.5–1 syringe for subtle lip balancing—exact dosing is customized to your facial anatomy. Try our quick Treatment Estimator above or tap "Book a Consultation" for an exact quote!`,
+      suggestedAction: "none",
+      quickReplies: ["Book a Consultation", "Does it hurt?"],
+      mode: "local",
+    };
+  }
+
   if (/(book|schedule|reserve|appointment|slot|availability)/i.test(q)) {
     return {
-      reply: `I'd be delighted to reserve your consultation at ${clinic.name}! Our consultation policy is ${clinic.consultFee}. Use the quick booking card below to pick your provider, preferred day, and optional area-of-concern note in 20 seconds.`,
+      reply: `I'd be delighted to reserve your consultation at ${clinic.name}! Our consultation policy is ${clinic.consultFee}. Use the quick booking form below to pick your provider, preferred day, and area of concern in 20 seconds.`,
       suggestedAction: "open_booking",
-      quickReplies: ["Botox Pricing & Upsells", "Lip Filler Downtime"],
+      quickReplies: ["Botox / Dysport", "Lip & Facial Balancing Filler"],
       mode: "local",
     };
   }
@@ -73,8 +101,8 @@ function generateSmartFallback(
       suggestedTreatment: matchedTx.name,
       quickReplies: [
         "Book a Consultation",
-        "Does it hurt?",
-        "See All Pricing",
+        "How many units or syringes?",
+        "Pre & Post-Care Rules",
       ],
       mode: "local",
     };
@@ -82,14 +110,14 @@ function generateSmartFallback(
 
   if (/(hurt|pain|numbing|downtime)/i.test(q)) {
     return {
-      reply: `Most patients rate discomfort around 2–3/10—we use medical-grade topical numbing before injectables, and treatments like HydraFacial or Botox have virtually zero downtime. Want to book a quick 15-minute comfort & treatment consultation?`,
+      reply: `Most patients rate discomfort around 2–3/10—we apply medical-grade topical numbing before injectables, and treatments like HydraFacial or Botox have virtually zero downtime. Want to book a quick 15-minute comfort & treatment consultation?`,
       suggestedAction: "none",
       quickReplies: ["Book a Consultation", "See All Pricing"],
       mode: "local",
     };
   }
 
-  if (/(price|cost|how much|deal|special|consult|package)/i.test(q)) {
+  if (/(price|cost|how much|consult)/i.test(q)) {
     const summary = clinic.treatments
       .slice(0, 4)
       .map((t) => `${t.name} (${t.priceHint})`)
@@ -109,19 +137,19 @@ function generateSmartFallback(
     return {
       reply: `${clinic.name} is located in ${clinic.city} and open ${clinic.hours}. Consultations are available with ${clinic.providers.join(", ")}. Want to lock in a time?`,
       suggestedAction: "none",
-      quickReplies: ["Book a Consultation", "See All Pricing"],
+      quickReplies: ["Book a Consultation", "VIP Memberships"],
       mode: "local",
     };
   }
 
   return {
-    reply: `Welcome to ${clinic.name} ✨ I can help with treatment pricing, downtime, provider availability in ${clinic.city}, or reserving your consultation (${clinic.consultFee}). What treatment are you considering?`,
+    reply: `Welcome to ${clinic.name} ✨ I can help with treatment pricing, unit/syringe estimates, pre-care guidelines, VIP memberships, or reserving your consultation (${clinic.consultFee}). What treatment are you considering?`,
     suggestedAction: "none",
     quickReplies: [
       "Book a Consultation",
       "Botox / Dysport",
-      "Lip & Facial Balancing Filler",
-      "See All Pricing",
+      "How many units or syringes?",
+      "Pre & Post-Care Rules",
     ],
     mode: "local",
   };
